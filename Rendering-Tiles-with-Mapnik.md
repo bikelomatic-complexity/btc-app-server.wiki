@@ -1,24 +1,54 @@
-This page will document our research into the OpenStreetMap stack.
+The server shall provide tile packages for download such that clients may browse services on the map while offline. This page will document the technicalities of our current the OpenStreetMap stack to realize this requirement.
 
-# Mapnik
-Mapnik is the standard toolkit used for rendering maps. OpenStreetMap.org itself uses Mapnik. The tool has an entry on the [OpenStreetMap wiki](http://wiki.openstreetmap.org/wiki/Mapnik), and it has its own website, [mapnik.org](http://mapnik.org/). 
+For now, this page is set up to help you manually reproduce our OpenStreetMap stack. The setup described here reflects our current progress, and will be updated as we make additional progress. After reading this page and following the steps, you should be able to render tiles within a bounding box of lat/lon coordinates. This simply generates tiles **on the server** and does nothing to help download those tiles to the client device. We're working on that.
 
-Mapnik is used via its language bindings. Bindings exist for [python](https://pypi.python.org/pypi/mapnik/), [node](https://www.npmjs.com/package/mapnik), and c++. To render tiles, you have to write a custom program to do the work. Popular osm-related repositories contain helpful scripts that already do this.
+More on our [accumulated research into the OpenStreetMap ecosystem](OpenStreetMap Ecosystem) is available.
+
+## Mapnik
+Right now, we're using Mapnik to generate tiles. OpenStreetMap.org itself uses Mapnik. The tool has an entry on the [OpenStreetMap wiki](http://wiki.openstreetmap.org/wiki/Mapnik), and it has its own website, [mapnik.org](http://mapnik.org/). 
+
+Bindings exist for [python](https://pypi.python.org/pypi/mapnik/), [node](https://www.npmjs.com/package/mapnik), and c++. To generate tiles, we have to use scripts that use the bindings. Currently, we are using `polytiles.py`, which is provided by OpenStreetMap. More on that below.
+
+In order to get started with Mapnik, many complex data dependencies are required. The bulk of this page describes the process for setting up the dependencies. Afterwards, we are able to render tiles.
 
 ## Helper Repositories
-There are two osm-related repositories that are helpful to get started. 
+There are two GitHub repositories that are needed to generate tiles in the official OpenStreetMap.org style.
 
 First is [openstreetmap-carto](https://github.com/gravitystorm/openstreetmap-carto). This repository contains the CartoCSS styles used to format [OpenStreetMap.org](http://openstreetmap.org). CartoCSS is a recent development, and Mapnik cannot use the CartoCSS files directly. 
 
-The older project, [mapnik-stylesheets](https://github.com/openstreetmap/mapnik-stylesheets) defines styles in Mapnik XML format. 
+The older project, [mapnik-stylesheets](https://github.com/openstreetmap/mapnik-stylesheets), defines styles in Mapnik XML format. This repository also contains helper scripts to render tiles with Mapnik.
 
-Provided you have a generated osm.xml file (from following the process defined at either repository), [mapnik-stylesheets](https://github.com/openstreetmap/mapnik-stylesheets) contains helpful scripts to generate tiles.
+## Setting Up 
+To date, we have only rendered tiles using the official CartoCSS based style. OpenStreetMap.org renders tiles using this same approach, and the old XML defined style has been deprecated.
 
-## Getting Started (CartoCSS only)
-To date, we have only followed the CartoCSS approach, which is probably better for future-proofing our application anyway.
-
-You should follow [the instructions at openstreetmap-carto](https://github.com/gravitystorm/openstreetmap-carto/blob/master/INSTALL.md) to generate and download all the prerequisites we need to use Mapnik. If you get stuck, you can also reference the guide at [switch2osm.org](https://switch2osm.org/loading-osm-data/).
+You should follow [the instructions at openstreetmap-carto](https://github.com/gravitystorm/openstreetmap-carto/blob/master/INSTALL.md) to generate and download all the prerequisites we need to use Mapnik. If you get stuck, you can also reference the guide at [switch2osm.org](https://switch2osm.org/loading-osm-data/). To setup PostgreSQL, it is recommended to follow a tutorial aimed at your OS distribution. For example, use [this guide](https://fedoraproject.org/wiki/PostgreSQL) on Fedora.
 
 Below is a summary of the artifacts you need to move forward. The process to successfully generate or download the artifacts will vary significantly by your OS.
 
-## Needed Artifacts
+ 1. Install PostgreSQL
+   - Use a guide for your distribution to install, initialize, and run `postgres`
+   - Create a postgres user that maches your own username
+   - Create the `gis` database for use by `osm2pgsql` and Mapnik
+   - Enable the `hstore` and `postgis` extensions in the `gis` database
+ 2. Import map data into PostgreSQL
+   - Download the **PBF** region extract you want from [http://download.geofabrik.de](http://download.geofabrik.de)
+   - Run `osm2pgsql` to import the extract to the database
+ 3. Generate the style files
+   - Clone [openstreetmap-carto](https://github.com/gravitystorm/openstreetmap-carto)
+   - Download the shapefiles with `./get-shapefiles.sh`
+   - Install [carto](https://github.com/mapbox/carto)
+   - Run `carto` to convert `project.mml` into `osm.xml` (for use with Mapnik)
+ 4. Download the shapefiles
+   - You can use `./get-shapefiles.sh` or download them manually into a `data/` folder
+
+## Generating Tiles
+At this point, you should have all the required data to generate tiles. We are using `polytiles.py` from mapnik-stylesheets right now, but any alternate tool, including a custom script, should also work. Run `polytiles.py` with no options to learn about the available options. If you get errors relating to fonts, see the Deviations section below
+
+## Deviations
+The OpenStreetMap style file accounts for map translations. Therefore, the generated `osm.xml` file references many non-English fonts. You may get errors when generating tiles if you do not have all the fonts installed. One way to get around this is to manually edit out all the non-English fonts from `osm.xml`.
+
+## Notes
+Make sure the directory from which you run `polytiles.py` contains the directories below. One way to easily accomplish this is to follow all the setup steps from within the cloned openstreetmap-carto directory
+
+ 1. `data/`, which was generated by `get-shapefiles.sh` 
+ 2. `symbols/` which is a part of openstreetmap-carto
