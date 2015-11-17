@@ -36,6 +36,7 @@ Below is a summary of the artifacts you need to move forward. The process to suc
  3. Generate the style files
    - Clone [openstreetmap-carto](https://github.com/gravitystorm/openstreetmap-carto)
    - Download the shapefiles with `./get-shapefiles.sh`
+     + You can also download the shapefiles manually, see the linked guide
    - Install [carto](https://github.com/mapbox/carto)
    - Run `carto` to convert `project.mml` into `osm.xml` (for use with Mapnik)
  4. Download the shapefiles
